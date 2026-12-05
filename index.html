@@ -70,7 +70,6 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, collection, addDoc, query, where, getDocs, doc, getDoc, updateDoc, deleteDoc, orderBy, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-// GANTI nilai di bawah dengan Firebase Web App config milikmu.
 const firebaseConfig = {
   apiKey: "AIzaSyBD8TqazzbXUwHdBkt84YQ-RizZwKDaMDE",
   authDomain: "keyfinder-89482.firebaseapp.com",
@@ -81,7 +80,6 @@ const firebaseConfig = {
   measurementId: "G-L9WRLKB8ZE"
 };
 
-// Cloudinary unsigned upload (jangan pernah masukkan API Secret di website).
 const CLOUDINARY_CLOUD_NAME = "zthbpuji";
 const CLOUDINARY_UPLOAD_PRESET = "temukunci_upload";
 const configured = !Object.values(firebaseConfig).some(v => String(v).startsWith("ISI_"));
@@ -102,11 +100,44 @@ else{
  try{
   app=initializeApp(firebaseConfig);auth=getAuth(app);db=getFirestore(app);
   say("Terhubung ke Firebase. Silakan daftar atau login.");
-  onAuthStateChanged(auth,async user=>{currentUser=user;adminScope=null;if(user){$("signedOut").classList.add("hidden");$("signedIn").classList.remove("hidden");$("userEmail").textContent="Login sebagai: "+user.email;
-   const a=await getDoc(doc(db,"admins",user.uid));if(a.exists())adminScope=a.data().scope;
-   $("userRole").textContent=adminScope?"Hak admin: "+scopeName(adminScope):"Akun pengguna biasa";
-  }else{$("signedOut").classList.remove("hidden");$("signedIn").classList.add("hidden");$("userEmail").textContent=""}
-  $("reportForm").classList.toggle("hidden",!user);$("reportNeedLogin").classList.toggle("hidden",!!user);loadHome();loadMine();loadAdmin();
+  onAuthStateChanged(auth,async user=>{
+   currentUser=user;
+   adminScope=null;
+   if(user){
+    $("signedOut").classList.add("hidden");
+    $("signedIn").classList.remove("hidden");
+    $("userEmail").textContent="Login sebagai: "+user.email;
+    $("userRole").textContent="Memeriksa hak admin…";
+    try{
+     const adminRef=await getDoc(doc(db,"admins",user.uid));
+     console.log("[TemuKunci] UID login:",user.uid);
+     console.log("[TemuKunci] Dokumen admin ditemukan:",adminRef.exists());
+     if(adminRef.exists()){
+      const adminData=adminRef.data();
+      adminScope=typeof adminData.scope==="string"?adminData.scope.trim():"";
+      console.log("[TemuKunci] Scope dari Firestore:",adminScope);
+      $("userRole").textContent=adminScope
+       ?"Hak admin: "+scopeName(adminScope)
+       :"Dokumen admin ditemukan, tetapi field scope kosong atau bukan String.";
+     }else{
+      $("userRole").textContent="Dokumen admin tidak ditemukan untuk UID akun ini: "+user.uid;
+     }
+    }catch(adminError){
+     console.error("[TemuKunci] Gagal membaca dokumen admins:",adminError);
+     $("userRole").textContent="Gagal membaca data admin: "+(adminError.code||"")+(adminError.message?" — "+adminError.message:"");
+     say("Pemeriksaan admin gagal: "+(adminError.code||adminError.message));
+    }
+   }else{
+    $("signedOut").classList.remove("hidden");
+    $("signedIn").classList.add("hidden");
+    $("userEmail").textContent="";
+    $("userRole").textContent="";
+   }
+   $("reportForm").classList.toggle("hidden",!user);
+   $("reportNeedLogin").classList.toggle("hidden",!!user);
+   loadHome();
+   loadMine();
+   loadAdmin();
   });
  }catch(e){say("Gagal menginisialisasi Firebase: "+e.message)}
 }
