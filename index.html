@@ -112,34 +112,37 @@ else{
 }
 window.signUp=async()=>{if(!auth)return alert("Konfigurasikan Firebase dahulu.");try{await createUserWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);alert("Akun berhasil dibuat. Silakan lengkapi laporan.");}catch(e){alert("Pendaftaran gagal: "+e.message)}};
 window.signIn=async()=>{if(!auth)return alert("Konfigurasikan Firebase dahulu.");try{await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value)}catch(e){alert("Login gagal: "+e.message)}};
-window.signOutUser=async()=>{if(auth)await signOut($("reportForm").addEventListener("submit",async e=>{e.preventDefault();if(!currentUser)return alert("Login dahulu.");try{
- const submitButton=e.target.querySelector('button[type="submit"]');submitButton.disabled=true;submitButton.textContent="Mengirim…";
- let photoURL="",file=$("photo").files[0];
- if(file){
-  if(!file.type.startsWith("image/"))throw new Error("File harus berupa gambar.");
-  if(file.size>5*1024*1024)throw new Error("Foto maksimal 5 MB.");
-  const formData=new FormData();formData.append("file",file);formData.append("upload_preset",CLOUDINARY_UPLOAD_PRESET);formData.append("folder","temukunci");
-  const uploadResponse=await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,{method:"POST",body:formData});
-  const uploadResult=await uploadResponse.json();
-  if(!uploadResponse.ok)throw new Error(uploadResult.error?.message||"Foto gagal diunggah ke Cloudinary.");
-  photoURL=uploadResult.secure_url;
- }
- // Data yang dapat dibaca publik tidak menyimpan nama atau kontak pribadi.
- const reportRef=await addDoc(collection(db,"reports"),{
-  type:$("type").value,scope:$("scope").value,location:$("location").value.trim(),
-  date:$("date").value,description:$("description").value.trim(),photoURL,
-  ownerUid:currentUser.uid,status:"pending",createdAt:serverTimestamp()
- });
- // Data kontak dipisahkan ke dokumen privat dengan ID sama seperti laporan.
- await setDoc(doc(db,"privateReports",reportRef.id),{
-  reportId:reportRef.id,ownerUid:currentUser.uid,
-  name:$("name").value.trim(),contact:$("contact").value.trim(),
-  createdAt:serverTimestamp()
- });
- e.target.reset();alert("Laporan berhasil dikirim dan menunggu verifikasi admin.");go("account");
+window.signOutUser=async()=>{if(auth)await signOut(auth)};
+
+$("reportForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ if(!currentUser)return alert("Login dahulu.");
+ const submitButton=e.target.querySelector('button[type="submit"]');
+ submitButton.disabled=true;submitButton.textContent="Mengirim…";
+ try{
+  let photoURL="",file=$("photo").files[0];
+  if(file){
+   if(!file.type.startsWith("image/"))throw new Error("File harus berupa gambar.");
+   if(file.size>5*1024*1024)throw new Error("Foto maksimal 5 MB.");
+   const formData=new FormData();formData.append("file",file);formData.append("upload_preset",CLOUDINARY_UPLOAD_PRESET);formData.append("folder","temukunci");
+   const uploadResponse=await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,{method:"POST",body:formData});
+   const uploadResult=await uploadResponse.json();
+   if(!uploadResponse.ok)throw new Error(uploadResult.error?.message||"Foto gagal diunggah ke Cloudinary.");
+   photoURL=uploadResult.secure_url;
+  }
+  const reportRef=await addDoc(collection(db,"reports"),{
+   type:$("type").value,scope:$("scope").value,location:$("location").value.trim(),
+   date:$("date").value,description:$("description").value.trim(),photoURL,
+   ownerUid:currentUser.uid,status:"pending",createdAt:serverTimestamp()
+  });
+  await setDoc(doc(db,"privateReports",reportRef.id),{
+   reportId:reportRef.id,ownerUid:currentUser.uid,
+   name:$("name").value.trim(),contact:$("contact").value.trim(),
+   createdAt:serverTimestamp()
+  });
+  e.target.reset();alert("Laporan berhasil dikirim dan menunggu verifikasi admin.");go("account");
  }catch(err){alert("Gagal mengirim laporan: "+err.message)}
- finally{const submitButton=e.target.querySelector('button[type="submit"]');submitButton.disabled=false;submitButton.textContent="Kirim untuk ditinjau admin";}
-}});ge)}
+ finally{submitButton.disabled=false;submitButton.textContent="Kirim untuk ditinjau admin";}
 });
 function renderCards(target,rows,admin=false){if(!rows.length){$(target).innerHTML='<div class="empty">Belum ada laporan.</div>';return}
  $(target).innerHTML=rows.map(r=>`<article class="item"><span class="tag ${r.type==="found"?"found":""}">${r.type==="lost"?"KEHILANGAN":"DITEMUKAN"}</span> <span class="tag">${scopeName(r.scope)}</span> ${admin?`<span class="tag ${r.status}">${statusName(r.status)}</span>`:""}${r.photoURL?`<img src="${esc(r.photoURL)}" alt="Foto kunci" style="width:100%;max-height:170px;object-fit:cover;border-radius:8px;margin-top:10px">`:""}<h3>${esc(r.location)}</h3><p>${esc(r.description)}</p><p class="muted">Tanggal: ${esc(r.date)}<br>Pelapor: ${admin?esc(r.privateData?.name||"—"):"Disembunyikan demi privasi"}<br>Kontak: ${admin?esc(r.privateData?.contact||"—"):"Disembunyikan demi privasi"}</p>${admin?`<div class="actions">${r.status==="pending"?`<button class="green small" data-action="published" data-id="${r.id}">Setujui & publikasikan</button><button class="red small" data-action="rejected" data-id="${r.id}">Tolak</button>`:""}${r.status==="published"?`<button class="secondary small" data-action="done" data-id="${r.id}">Tandai selesai</button>`:""}${r.status==="rejected"?`<button class="secondary small" data-action="pending" data-id="${r.id}">Tinjau ulang</button>`:""}${r.status==="done"?`<button class="secondary small" data-action="published" data-id="${r.id}">Aktifkan kembali</button>`:""}</div>`:""}</article>`).join("");
