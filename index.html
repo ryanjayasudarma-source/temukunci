@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TemuKunci — Lapor Kehilangan & Penemuan</title>
+<style>
+:root{--navy:#14213d;--blue:#2563eb;--bg:#f3f6fb;--muted:#64748b;--line:#e2e8f0;--green:#15803d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#172033;font:15px Arial,sans-serif}
+.wrap{max-width:1050px;margin:auto;padding:18px 14px}header{background:var(--navy);color:white;padding:20px 14px}
+.brand{max-width:1050px;margin:auto}.brand h1{margin:0;font-size:25px}.brand p{margin:6px 0 0;color:#dbeafe}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.nav{background:#ffffff20;color:white}.nav.active{background:white;color:var(--navy)}
+button{border:0;border-radius:9px;padding:10px 14px;background:var(--blue);color:white;font-weight:700;cursor:pointer}.secondary{background:#e2e8f0;color:#172033}.green{background:var(--green)}.red{background:#b91c1c}.small{font-size:12px;padding:8px 10px}
+.panel,.item{background:white;border:1px solid var(--line);border-radius:14px;padding:17px;margin-bottom:14px}.hero{background:linear-gradient(120deg,#14213d,#2453a6);color:white;padding:25px;border-radius:16px;margin-bottom:15px}.hero p{color:#dbeafe;line-height:1.5}
+h2{font-size:19px;margin:0 0 13px}.muted{color:var(--muted);font-size:13px;line-height:1.5}.notice{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:12px;border-radius:10px;margin-bottom:14px;font-size:13px;line-height:1.5}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}label{display:block;font-weight:700;font-size:13px;margin-bottom:5px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;background:white}textarea{min-height:85px;resize:vertical}.full{grid-column:1/-1}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:12px}.item{margin:0;min-width:0}.item h3{margin:10px 0 6px}.item p{line-height:1.5}.tag{display:inline-block;padding:5px 8px;border-radius:20px;background:#dbeafe;color:#1d4ed8;font-size:11px;font-weight:bold}.found,.published{background:#dcfce7;color:#166534}.pending{background:#fef3c7;color:#92400e}.rejected{background:#fee2e2;color:#991b1b}.done{background:#e2e8f0;color:#334155}
+.actions,.tabs,.inline{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:14px}.stat{background:#f8fafc;border:1px solid var(--line);border-radius:9px;padding:12px}.stat b{display:block;font-size:22px}.stat span{font-size:12px;color:var(--muted)}
+.hidden{display:none!important}.empty{text-align:center;color:var(--muted);padding:25px}.status{padding:10px;border-radius:9px;background:#f8fafc;color:#334155;font-size:13px;margin-bottom:12px}
+@media(max-width:650px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header><div class="brand"><h1>🔑 TemuKunci</h1><p>Tempat berbagi informasi kunci motor hilang dan ditemukan</p>
+<nav>
+<button class="nav active" data-page="home">Beranda</button><button class="nav" data-page="report">Buat Laporan</button><button class="nav" data-page="browse">Cari Laporan</button><button class="nav" data-page="account">Akun</button><button class="nav" data-page="admin">Admin</button>
+</nav></div></header>
+<main class="wrap">
+<div class="notice"><b>TemuKunci V4 — Firebase + Cloudinary.</b> Laporan dan akun akan tersimpan online setelah konfigurasi Firebase diisi. Atur juga Firestore Rules dan Storage Rules dari file pendamping sebelum dipublikasikan.</div>
+<div id="status" class="status">Memeriksa konfigurasi Firebase…</div>
+
+<section id="page-home">
+<div class="hero"><h2>Kunci Hilang? Mari Bantu Temukan.</h2><p>Laporkan kunci motor yang hilang atau ditemukan. TemuKunci membantu pemilik dan penemu saling terhubung.</p><button onclick="go('report')">Buat Laporan</button></div>
+<div class="panel"><h2>Ringkasan laporan publik</h2><div id="homeStats" class="stats"></div><div id="recent" class="cards"></div></div>
+</section>
+
+<section id="page-report" class="hidden">
+<div class="panel"><h2>Buat Laporan</h2><div id="reportNeedLogin" class="muted">Silakan login terlebih dahulu untuk mengirim laporan.</div>
+<form id="reportForm" class="hidden"><div class="grid">
+<div><label>Jenis laporan *</label><select id="type"><option value="lost">Kunci hilang</option><option value="found">Menemukan kunci</option></select></div>
+<div><label>Kategori wilayah *</label><select id="scope"><option value="undiksha">Undiksha</option><option value="public">Umum</option></select></div>
+<div><label>Nama pelapor *</label><input id="name" required maxlength="70"></div>
+<div><label>Kontak yang bisa dihubungi *</label><input id="contact" required maxlength="100" placeholder="WhatsApp atau email"></div>
+<div><label>Lokasi kejadian *</label><input id="location" required maxlength="150"></div>
+<div><label>Tanggal kejadian *</label><input id="date" type="date" required></div>
+<div class="full"><label>Ciri-ciri kunci *</label><textarea id="description" required maxlength="700" placeholder="Warna gantungan, jumlah anak kunci, ciri khusus…"></textarea></div>
+<div class="full"><label>Foto (opsional, maksimal 5 MB)</label><input id="photo" type="file" accept="image/*"></div>
+<div class="full"><button type="submit">Kirim untuk ditinjau admin</button></div>
+</div></form></div>
+</section>
+
+<section id="page-browse" class="hidden"><div class="panel"><h2>Laporan yang sudah dipublikasikan</h2><div class="grid">
+<div><label>Cari lokasi atau ciri-ciri</label><input id="query" placeholder="Ketik kata kunci…"></div>
+<div><label>Wilayah</label><select id="scopeFilter"><option value="all">Semua wilayah</option><option value="undiksha">Undiksha</option><option value="public">Umum</option></select></div>
+</div><div class="tabs"><button class="secondary" data-kind="all">Semua</button><button class="secondary" data-kind="lost">Kehilangan</button><button class="secondary" data-kind="found">Ditemukan</button></div><div id="publicList" class="cards"></div></div></section>
+
+<section id="page-account" class="hidden"><div class="panel"><h2>Akun pengguna</h2><div id="signedOut">
+<div class="grid"><div><label>Email</label><input id="email" type="email" autocomplete="email"></div><div><label>Password (minimal 6 karakter)</label><input id="password" type="password" autocomplete="current-password"></div></div>
+<div class="actions"><button onclick="signIn()">Login</button><button class="secondary" onclick="signUp()">Daftar akun</button></div>
+<p class="muted">Gunakan email yang aktif. Pendaftaran membutuhkan Email/Password Authentication yang diaktifkan di Firebase.</p>
+</div><div id="signedIn" class="hidden"><p id="userEmail"></p><p id="userRole" class="muted"></p><button class="red" onclick="signOutUser()">Logout</button></div></div>
+<div class="panel"><h2>Laporan saya</h2><div id="myReports" class="cards"></div></div></section>
+
+<section id="page-admin" class="hidden"><div class="panel"><h2>Dashboard Admin</h2><div id="adminGate" class="muted">Login menggunakan akun yang sudah diberi hak admin oleh pengelola Firebase.</div><div id="adminDashboard" class="hidden"><p id="adminScopeLabel" class="muted"></p><div id="adminStats" class="stats"></div><label>Filter status</label><select id="adminFilter"><option value="pending">Menunggu verifikasi</option><option value="published">Dipublikasikan</option><option value="rejected">Ditolak</option><option value="done">Selesai</option><option value="all">Semua</option></select><div id="adminList" class="cards" style="margin-top:12px"></div></div></div></section>
+</main>
+<footer class="wrap muted" style="text-align:center">TemuKunci • Website laporan kehilangan dan penemuan kunci</footer>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, addDoc, query, where, getDocs, doc, getDoc, updateDoc, deleteDoc, orderBy, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+// GANTI nilai di bawah dengan Firebase Web App config milikmu.
+const firebaseConfig = {
+  apiKey: "AIzaSyBD8TqazzbXUwHdBkt84YQ-RizZwKDaMDE",
+  authDomain: "keyfinder-89482.firebaseapp.com",
+  projectId: "keyfinder-89482",
+  storageBucket: "keyfinder-89482.firebasestorage.app",
+  messagingSenderId: "943439214466",
+  appId: "1:943439214466:web:a10bc63e82c86e8184419b",
+  measurementId: "G-L9WRLKB8ZE"
+};
+
+// Cloudinary unsigned upload (jangan pernah masukkan API Secret di website).
+const CLOUDINARY_CLOUD_NAME = "zthbpuji";
+const CLOUDINARY_UPLOAD_PRESET = "temukunci_upload";
+const configured = !Object.values(firebaseConfig).some(v => String(v).startsWith("ISI_"));
+let app, auth, db, currentUser=null, adminScope=null, activeKind="all";
+const $=id=>document.getElementById(id);
+const say=t=>$("status").textContent=t;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const scopeName=s=>s==="undiksha"?"Undiksha":"Umum";
+const statusName=s=>({pending:"Menunggu verifikasi",published:"Dipublikasikan",rejected:"Ditolak",done:"Selesai"}[s]||s);
+
+window.go=p=>{document.querySelectorAll("main>section").forEach(x=>x.classList.add("hidden"));$("page-"+p).classList.remove("hidden");document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===p));if(p==="browse")loadPublic();if(p==="account")loadMine();if(p==="admin")loadAdmin()};
+document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>go(b.dataset.page)));
+document.querySelectorAll("[data-kind]").forEach(b=>b.addEventListener("click",()=>{activeKind=b.dataset.kind;loadPublic()}));
+$("query").addEventListener("input",loadPublic);$("scopeFilter").addEventListener("change",loadPublic);$("adminFilter").addEventListener("change",loadAdmin);
+
+if(!configured){say("Firebase belum dikonfigurasi. Ikuti README, isi firebaseConfig, lalu buat project Firebase.");}
+else{
+ try{
+  app=initializeApp(firebaseConfig);auth=getAuth(app);db=getFirestore(app);
+  say("Terhubung ke Firebase. Silakan daftar atau login.");
+  onAuthStateChanged(auth,async user=>{currentUser=user;adminScope=null;if(user){$("signedOut").classList.add("hidden");$("signedIn").classList.remove("hidden");$("userEmail").textContent="Login sebagai: "+user.email;
+   const a=await getDoc(doc(db,"admins",user.uid));if(a.exists())adminScope=a.data().scope;
+   $("userRole").textContent=adminScope?"Hak admin: "+scopeName(adminScope):"Akun pengguna biasa";
+  }else{$("signedOut").classList.remove("hidden");$("signedIn").classList.add("hidden");$("userEmail").textContent=""}
+  $("reportForm").classList.toggle("hidden",!user);$("reportNeedLogin").classList.toggle("hidden",!!user);loadHome();loadMine();loadAdmin();
+  });
+ }catch(e){say("Gagal menginisialisasi Firebase: "+e.message)}
+}
+window.signUp=async()=>{if(!auth)return alert("Konfigurasikan Firebase dahulu.");try{await createUserWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);alert("Akun berhasil dibuat. Silakan lengkapi laporan.");}catch(e){alert("Pendaftaran gagal: "+e.message)}};
+window.signIn=async()=>{if(!auth)return alert("Konfigurasikan Firebase dahulu.");try{await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value)}catch(e){alert("Login gagal: "+e.message)}};
+window.signOutUser=async()=>{if(auth)await signOut($("reportForm").addEventListener("submit",async e=>{e.preventDefault();if(!currentUser)return alert("Login dahulu.");try{
+ const submitButton=e.target.querySelector('button[type="submit"]');submitButton.disabled=true;submitButton.textContent="Mengirim…";
+ let photoURL="",file=$("photo").files[0];
+ if(file){
+  if(!file.type.startsWith("image/"))throw new Error("File harus berupa gambar.");
+  if(file.size>5*1024*1024)throw new Error("Foto maksimal 5 MB.");
+  const formData=new FormData();formData.append("file",file);formData.append("upload_preset",CLOUDINARY_UPLOAD_PRESET);formData.append("folder","temukunci");
+  const uploadResponse=await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,{method:"POST",body:formData});
+  const uploadResult=await uploadResponse.json();
+  if(!uploadResponse.ok)throw new Error(uploadResult.error?.message||"Foto gagal diunggah ke Cloudinary.");
+  photoURL=uploadResult.secure_url;
+ }
+ // Data yang dapat dibaca publik tidak menyimpan nama atau kontak pribadi.
+ const reportRef=await addDoc(collection(db,"reports"),{
+  type:$("type").value,scope:$("scope").value,location:$("location").value.trim(),
+  date:$("date").value,description:$("description").value.trim(),photoURL,
+  ownerUid:currentUser.uid,status:"pending",createdAt:serverTimestamp()
+ });
+ // Data kontak dipisahkan ke dokumen privat dengan ID sama seperti laporan.
+ await setDoc(doc(db,"privateReports",reportRef.id),{
+  reportId:reportRef.id,ownerUid:currentUser.uid,
+  name:$("name").value.trim(),contact:$("contact").value.trim(),
+  createdAt:serverTimestamp()
+ });
+ e.target.reset();alert("Laporan berhasil dikirim dan menunggu verifikasi admin.");go("account");
+ }catch(err){alert("Gagal mengirim laporan: "+err.message)}
+ finally{const submitButton=e.target.querySelector('button[type="submit"]');submitButton.disabled=false;submitButton.textContent="Kirim untuk ditinjau admin";}
+}});ge)}
+});
+function renderCards(target,rows,admin=false){if(!rows.length){$(target).innerHTML='<div class="empty">Belum ada laporan.</div>';return}
+ $(target).innerHTML=rows.map(r=>`<article class="item"><span class="tag ${r.type==="found"?"found":""}">${r.type==="lost"?"KEHILANGAN":"DITEMUKAN"}</span> <span class="tag">${scopeName(r.scope)}</span> ${admin?`<span class="tag ${r.status}">${statusName(r.status)}</span>`:""}${r.photoURL?`<img src="${esc(r.photoURL)}" alt="Foto kunci" style="width:100%;max-height:170px;object-fit:cover;border-radius:8px;margin-top:10px">`:""}<h3>${esc(r.location)}</h3><p>${esc(r.description)}</p><p class="muted">Tanggal: ${esc(r.date)}<br>Pelapor: ${admin?esc(r.privateData?.name||"—"):"Disembunyikan demi privasi"}<br>Kontak: ${admin?esc(r.privateData?.contact||"—"):"Disembunyikan demi privasi"}</p>${admin?`<div class="actions">${r.status==="pending"?`<button class="green small" data-action="published" data-id="${r.id}">Setujui & publikasikan</button><button class="red small" data-action="rejected" data-id="${r.id}">Tolak</button>`:""}${r.status==="published"?`<button class="secondary small" data-action="done" data-id="${r.id}">Tandai selesai</button>`:""}${r.status==="rejected"?`<button class="secondary small" data-action="pending" data-id="${r.id}">Tinjau ulang</button>`:""}${r.status==="done"?`<button class="secondary small" data-action="published" data-id="${r.id}">Aktifkan kembali</button>`:""}</div>`:""}</article>`).join("");
+ if(admin)$(target).querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>setReportStatus(b.dataset.id,b.dataset.action)));
+}
+async function getReports(constraints=[]){const q=query(collection(db,"reports"),...constraints);const snap=await getDocs(q);return snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))}
+async function loadHome(){if(!db)return;try{let rows=await getReports([where("status","==","published")]);$("homeStats").innerHTML=`<div class="stat"><b>${rows.length}</b><span>Dipublikasikan</span></div><div class="stat"><b>${rows.filter(x=>x.type==="lost").length}</b><span>Kehilangan</span></div><div class="stat"><b>${rows.filter(x=>x.type==="found").length}</b><span>Ditemukan</span></div><div class="stat"><b>Online</b><span>Database</span></div>`;renderCards("recent",rows.slice(0,3))}catch(e){say("Tidak dapat memuat beranda: "+e.message)}}
+async function loadPublic(){if(!db)return;try{let rows=await getReports([where("status","==","published")]);let q=$("query").value.toLowerCase(),s=$("scopeFilter").value;rows=rows.filter(r=>(s==="all"||r.scope===s)&&(activeKind==="all"||r.type===activeKind)&&(`${r.location} ${r.description}`).toLowerCase().includes(q));renderCards("publicList",rows)}catch(e){$("publicList").innerHTML='<div class="empty">Gagal memuat. Periksa Firestore Rules dan indeks database.</div>';}}
+async function loadMine(){if(!db||!currentUser)return;try{let rows=await getReports([where("ownerUid","==",currentUser.uid)]);renderCards("myReports",rows)}catch(e){$("myReports").textContent="Gagal memuat laporan: "+e.message}}
+async function loadAdmin(){if(!db||!currentUser||!adminScope){$("adminGate").textContent=currentUser?"Akun ini belum diberi hak admin. Hubungi pengelola Firebase.":"Login dengan akun admin untuk mengakses dashboard."; $("adminDashboard").classList.add("hidden");return}
+ $("adminGate").textContent="";$("adminDashboard").classList.remove("hidden");$("adminScopeLabel").textContent="Mengelola laporan wilayah: "+scopeName(adminScope);
+ try{let rows=await getReports([where("scope","==",adminScope)]);rows=await Promise.all(rows.map(async r=>{try{const p=await getDoc(doc(db,"privateReports",r.id));return {...r,privateData:p.exists()?p.data():null}}catch(_){return {...r,privateData:null}}}));$("adminStats").innerHTML=`<div class="stat"><b>${rows.length}</b><span>Total laporan</span></div><div class="stat"><b>${rows.filter(x=>x.status==="pending").length}</b><span>Menunggu</span></div><div class="stat"><b>${rows.filter(x=>x.status==="published").length}</b><span>Dipublikasikan</span></div><div class="stat"><b>${rows.filter(x=>x.status==="done").length}</b><span>Selesai</span></div>`;let f=$("adminFilter").value;if(f!=="all")rows=rows.filter(x=>x.status===f);renderCards("adminList",rows,true)}catch(e){$("adminList").textContent="Gagal memuat dashboard: "+e.message}}
+async function setReportStatus(id,status){try{await updateDoc(doc(db,"reports",id),{status});loadAdmin();loadHome();loadPublic()}catch(e){alert("Tidak dapat mengubah status: "+e.message)}}
+</script></body></html>
